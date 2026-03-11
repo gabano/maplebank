@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XP Point System</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .container { background: var(--card); padding: 2rem; border-radius: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h2 { text-align: center; margin-bottom: 1.5rem; color: var(--primary); }
+        .field { margin-bottom: 1rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+        select, input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        #reader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 1rem; }
+        .scanned-list { margin-top: 1rem; font-size: 0.9rem; max-height: 150px; overflow-y: auto; }
+        .tag { display: inline-block; background: #e2e8f0; padding: 4px 10px; border-radius: 20px; margin: 4px; }
+        button { width: 100%; background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 1rem; transition: opacity 0.2s; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>XP System</h2>
+    
+    <div class="field">
+        <label>Subject</label>
+        <select id="subject">
+            <option value="ELA">ELA</option>
+            <option value="MATH">MATH</option>
+            <option value="SCI">SCI</option>
+            <option value="POR">POR</option>
+            <option value="GEO">GEO</option>
+            <option value="HIS">HIS</option>
+            <option value="PE">PE</option>
+            <option value="ART">ART</option>
+            <option value="ESC">ESC</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label>Points Action</label>
+        <select id="action">
+            <option value="add">Add Points (+)</option>
+            <option value="deduct">Deduct Points (-)</option>
+        </select>
+        <input type="number" id="pointsValue" value="10" style="margin-top:10px;">
+    </div>
+
+    <div id="reader"></div>
+
+    <div class="scanned-list" id="scannedList">
+        <strong>Scanned Students:</strong><div id="tagsContainer"></div>
+    </div>
+
+    <button id="submitBtn" onclick="sendToN8n()">Submit to n8n</button>
+</div>
+
+<script>
+    const scannedCodes = new Set();
+    const webhookUrl = "https://n8n.129.121.44.167/webhook-test/dc072c18-2c3d-4a6a-b819-3d845cbb9dbe";
+
+    function onScanSuccess(decodedText) {
+        if (!scannedCodes.has(decodedText)) {
+            scannedCodes.add(decodedText);
+            const tag = document.createElement('span');
+            tag.className = 'tag';
+            tag.innerText = decodedText;
+            document.getElementById('tagsContainer').appendChild(tag);
+            
+            // Optional: Provide haptic/audio feedback here
+            console.log(`Scanned: ${decodedText}`);
+        }
+    }
+
+    let html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    html5QrcodeScanner.render(onScanSuccess);
+
+    async function sendToN8n() {
+        const subject = document.getElementById('subject').value;
+        const action = document.getElementById('action').value;
+        let points = parseInt(document.getElementById('pointsValue').value);
+        
+        if (action === 'deduct') points = -Math.abs(points);
+
+        const payload = {
+            subject: subject,
+            points: points,
+            studentIds: Array.from(scannedCodes)
+        };
+
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            if (response.ok) {
+                alert("Points updated successfully!");
+                location.reload(); // Reset for next class
+            }
+        } catch (error) {
+            alert("Error connecting to n8n");
+        }
+    }
+</script>
+</body>
+</html>
